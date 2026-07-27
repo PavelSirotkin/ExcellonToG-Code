@@ -37,7 +37,7 @@
   "app.lbl.mill_feed": "Подача фрезы (мм/мин):",
   "app.lbl.rapid_rate": "Холостой ход (мм/мин):",
   "app.lbl.park_z": "Парковка Z (мм):",
-  "app.lbl.spindle_speed": "Обороты шпинделя (об/мин):",
+  "app.lbl.spindle_speed": "Скор. шпинделя (об/мин):",
   "app.lbl.outline_tool_d": "⌀ Фрезы (мм):",
   "app.lbl.outline_depth": "Глубина за проход (мм):",
   "app.lbl.outline_n_tabs": "Кол-во перемычек:",
