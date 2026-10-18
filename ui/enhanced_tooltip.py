@@ -61,6 +61,58 @@ class _TooltipsProxy:
 TOOLTIPS = _TooltipsProxy()
 
 
+_TOOLTIP_OFFSET_X = 20
+_TOOLTIP_GAP_Y = 5
+
+
+def fit_tooltip(x, width, height, below_y, above_y, right_limit, bottom_limit,
+                left_limit=0, top_limit=0):
+    """Положение подсказки размером width×height, не выходящее за границы.
+
+    Предпочтительно — вправо (x) и вниз (верхний край на below_y). Не влезает справа —
+    сдвигается влево до правой границы; не влезает снизу — ставится над
+    виджетом (нижний край на above_y). Чистая арифметика, без Tk.
+    """
+    if x + width > right_limit:
+        x = right_limit - width
+    x = max(x, left_limit)
+    y = below_y
+    if y + height > bottom_limit:
+        y = above_y - height
+    y = max(y, top_limit)
+    return x, y
+
+
+def tooltip_position(widget, width, height):
+    """Экранное положение подсказки для виджета.
+
+    Окно на основном экране — граница его край. Tk не знает размеров
+    других мониторов, поэтому окно, лежащее за пределами основного экрана,
+    ограничивает подсказку собственным краем: ближайшая известная граница.
+    Край окна у основного экрана брать нельзя: Windows сдвигает окно у края
+    на невидимую рамку, и клиентская часть заходит за экран на 8 px.
+    """
+    top = widget.winfo_toplevel()
+    screen_w, screen_h = widget.winfo_screenwidth(), widget.winfo_screenheight()
+    if top.winfo_rootx() < screen_w:
+        right_limit = screen_w
+    else:
+        right_limit = top.winfo_rootx() + top.winfo_width()
+    if top.winfo_rooty() < screen_h:
+        bottom_limit = screen_h
+    else:
+        bottom_limit = top.winfo_rooty() + top.winfo_height()
+    wx, wy = widget.winfo_rootx(), widget.winfo_rooty()
+    return fit_tooltip(
+        x=wx + _TOOLTIP_OFFSET_X,
+        width=width, height=height,
+        below_y=wy + widget.winfo_height() + _TOOLTIP_GAP_Y,
+        above_y=wy - _TOOLTIP_GAP_Y,
+        right_limit=right_limit, bottom_limit=bottom_limit,
+        left_limit=min(0, top.winfo_rootx()), top_limit=min(0, top.winfo_rooty()),
+    )
+
+
 class EnhancedTooltip:
     """Улучшенная всплывающая подсказка с задержкой и форматированием."""
 
@@ -118,12 +170,11 @@ class EnhancedTooltip:
         if self.tooltip_window or not text:
             return
 
-        x = self.widget.winfo_rootx() + 20
-        y = self.widget.winfo_rooty() + self.widget.winfo_height() + 5
-
         self.tooltip_window = tk.Toplevel(self.widget)
         self.tooltip_window.wm_overrideredirect(True)
-        self.tooltip_window.wm_geometry(f"+{x}+{y}")
+        # Скрыто до расчёта положения: размер известен только после сборки,
+        # а показ в неверном месте и перенос дали бы мигание.
+        self.tooltip_window.withdraw()
 
         frame = tk.Frame(self.tooltip_window,
                          background=cfg.get_color("tooltip_bg"),
@@ -149,6 +200,13 @@ class EnhancedTooltip:
                         padx=8,
                         pady=2)
         hint.pack()
+
+        self.tooltip_window.update_idletasks()
+        x, y = tooltip_position(self.widget,
+                                self.tooltip_window.winfo_reqwidth(),
+                                self.tooltip_window.winfo_reqheight())
+        self.tooltip_window.wm_geometry(f"+{x}+{y}")
+        self.tooltip_window.deiconify()
 
     def _hide_tooltip(self):
         if self.tooltip_window:

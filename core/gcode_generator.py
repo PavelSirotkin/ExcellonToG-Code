@@ -15,6 +15,14 @@ def validate_gcode_params(safe_z, drill_z, feed_rate, rapid_rate, park_z, mill_f
 
 _MULTIPASS_MAX_ITER = 10000  # верхняя граница — на любой физически разумный слот хватает с запасом
 
+# Выборка люфта: перебег перед подходом к точке сверления / входа в слот.
+# Последнее перемещение к точке всегда идёт в плюс по X и по Y, поэтому
+# зазор передачи выбран одинаково у всех отверстий и даёт общий сдвиг
+# вместо разброса. Перебег обязан превышать люфт станка с запасом;
+# значение задаётся полем рядом с чекбоксом, здесь — значение по умолчанию.
+BACKLASH_OVERSHOOT_MM = 1.0
+_APPROACH_EPS = 1e-6
+
 
 # ==========================================================
 # Низкоуровневые хелперы вывода G-code
@@ -28,6 +36,47 @@ _MULTIPASS_MAX_ITER = 10000  # верхняя граница — на любой
 def emit_rapid_xy(buf, x: float, y: float, rapid_rate: float) -> None:
     """Холостое перемещение в плоскости XY (G00)."""
     buf.write(f"G00 X{x:.3f} Y{y:.3f} F{rapid_rate:.0f}\n")
+
+
+def backlash_overshoot(params) -> float:
+    """Перебег выборки люфта в мм; 0 — выборка выключена."""
+    if not params.get('backlash_comp'):
+        return 0.0
+    value = params.get('backlash_overshoot')
+    return float(BACKLASH_OVERSHOOT_MM if value is None else value)
+
+
+def emit_approach_xy(buf, x: float, y: float, rapid_rate: float,
+                     prev=None, overshoot: float = 0.0):
+    """Холостой подход к точке обработки (G00), при необходимости с выборкой люфта.
+
+    Без выборки (overshoot <= 0) — один G00, как раньше. С выборкой: если до
+    точки надо ехать в минус по какой-то оси (или откуда едем — неизвестно,
+    prev=None), сначала встаём на overshoot мм ниже по этой оси, затем
+    приходим в точку движением в плюс. Ось, по которой едем в плюс или не
+    едем вовсе, перебега не требует: зазор уже выбран в нужную сторону.
+
+    Returns:
+        (x, y) — новая позиция инструмента.
+    """
+    if overshoot > 0:
+        need_x = prev is None or x < prev[0] - _APPROACH_EPS
+        need_y = prev is None or y < prev[1] - _APPROACH_EPS
+        if need_x or need_y:
+            emit_rapid_xy(buf,
+                          x - overshoot if need_x else x,
+                          y - overshoot if need_y else y,
+                          rapid_rate)
+    emit_rapid_xy(buf, x, y, rapid_rate)
+    return (x, y)
+
+
+def emit_backlash_note(buf, params) -> None:
+    """Комментарий в заголовке G-code, если выборка люфта включена."""
+    overshoot = backlash_overshoot(params)
+    if overshoot > 0:
+        buf.write(f"; Backlash compensation: final approach +X +Y, "
+                  f"overshoot {overshoot:.3f} mm\n")
 
 
 def emit_mill_xy(buf, x: float, y: float, mill_rate: float) -> None:
@@ -99,7 +148,8 @@ def _calc_multipass_offsets(slot_width, tool_diameter, stepover_pct):
 
 
 def _write_slot_passes(buf, sx, sy, ex, ey, offsets,
-                       drill_z, safe_z, eff_plunge, eff_retract, eff_mill, rapid_rate):
+                       drill_z, safe_z, eff_plunge, eff_retract, eff_mill, rapid_rate,
+                       overshoot=0.0):
     """Написать G-code для нескольких параллельных проходов по слоту зигзагом.
     Один подъём перед первым проходом, один подъём после последнего.
     Между проходами — только горизонтальное перемещение на уровне drill_z.
@@ -118,7 +168,7 @@ def _write_slot_passes(buf, sx, sy, ex, ey, offsets,
     length = math.sqrt(dx * dx + dy * dy)
     if length < 1e-9:
         # Нулевой слот — одна точка, просто погружение
-        emit_rapid_xy(buf, sx, sy, rapid_rate)
+        emit_approach_xy(buf, sx, sy, rapid_rate, None, overshoot)
         emit_plunge_z(buf, drill_z, eff_plunge)
         emit_retract_z(buf, safe_z, eff_retract)
         return
@@ -143,7 +193,7 @@ def _write_slot_passes(buf, sx, sy, ex, ey, offsets,
     # При нечётном i проход идёт в обратную сторону (end→start)
 
     p0sx, p0sy, p0ex, p0ey = passes[0]
-    emit_rapid_xy(buf, p0sx, p0sy, rapid_rate)
+    emit_approach_xy(buf, p0sx, p0sy, rapid_rate, None, overshoot)
     emit_plunge_z(buf, drill_z, eff_plunge)
     emit_mill_xy(buf, p0ex, p0ey, eff_mill)
 
@@ -250,6 +300,7 @@ def _emit_drilling_section(buf, current_tools, params, tool_params_dict=None):
     feed_rate = params.get('feed_rate', 100)
     rapid_rate = params.get('rapid_rate', 500)
     park_z = params.get('park_z', 30)
+    overshoot = backlash_overshoot(params)
 
     for tool, data in current_tools.items():
         if not data['visible'] or not data['holes']:
@@ -268,8 +319,11 @@ def _emit_drilling_section(buf, current_tools, params, tool_params_dict=None):
 
         write_tool_start(buf, tool, data['diameter'], len(data['holes']),
                          "holes", safe_z, rapid_rate, spindle)
+        # После смены инструмента откуда пришли — неизвестно (парковка
+        # уводит в X0 Y0, то есть в минус): первый подход всегда с перебегом.
+        pos = None
         for x_mm, y_mm in data['holes']:
-            emit_rapid_xy(buf, x_mm, y_mm, rapid_rate)
+            pos = emit_approach_xy(buf, x_mm, y_mm, rapid_rate, pos, overshoot)
             emit_plunge_z(buf, effective_drill_z, eff_plunge)
             emit_retract_z(buf, safe_z, eff_retract)
         write_tool_parking(buf, park_z, rapid_rate)
@@ -300,7 +354,9 @@ def _build_drilling_gcode(current_tools, current_filename, params, tool_params_d
 
     validation_errors = _validate_params({'safe_z': safe_z, 'drill_z': drill_z,
                                           'feed_rate': feed_rate, 'rapid_rate': rapid_rate,
-                                          'park_z': park_z})
+                                          'park_z': park_z,
+                                          'backlash_comp': params.get('backlash_comp'),
+                                          'backlash_overshoot': params.get('backlash_overshoot')})
     if validation_errors:
         return None, validation_errors
 
@@ -313,6 +369,7 @@ def _build_drilling_gcode(current_tools, current_filename, params, tool_params_d
     buf.write("; G-Code — Drilling only\n")
     if current_filename:
         buf.write(f"; Source: {os.path.basename(current_filename)}\n")
+    emit_backlash_note(buf, params)
     buf.write("G21 ; Metric\n")
     buf.write("G90 ; Absolute coordinates\n\n")
 
@@ -335,6 +392,9 @@ def _emit_milling_section(buf, slot_tools, params, tool_params_dict=None):
     mill_feed = params.get('mill_feed', 50)
     rapid_rate = params.get('rapid_rate', 500)
     park_z = params.get('park_z', 30)
+    # Резы слотов меняют сторону выбранного зазора, поэтому вход в каждый
+    # слот идёт с перебегом без учёта предыдущей позиции.
+    overshoot = backlash_overshoot(params)
 
     for tool, data in slot_tools.items():
         if not data['visible'] or not data['slots']:
@@ -359,9 +419,10 @@ def _emit_milling_section(buf, slot_tools, params, tool_params_dict=None):
                 offsets = _calc_multipass_offsets(
                     t_params["slot_width"], t_params["diameter"], t_params.get("stepover", 0))
                 _write_slot_passes(buf, sx, sy, ex, ey, offsets,
-                                   drill_z, safe_z, eff_plunge, eff_retract, eff_mill, rapid_rate)
+                                   drill_z, safe_z, eff_plunge, eff_retract, eff_mill, rapid_rate,
+                                   overshoot)
             else:
-                emit_rapid_xy(buf, sx, sy, rapid_rate)
+                emit_approach_xy(buf, sx, sy, rapid_rate, None, overshoot)
                 emit_plunge_z(buf, drill_z, eff_plunge)
                 emit_mill_xy(buf, ex, ey, eff_mill)
                 emit_retract_z(buf, safe_z, eff_retract)
@@ -394,7 +455,9 @@ def _build_milling_gcode(slot_tools, slot_filename, params, tool_params_dict=Non
 
     validation_errors = _validate_params({'safe_z': safe_z, 'drill_z': drill_z,
                                           'feed_rate': feed_rate, 'rapid_rate': rapid_rate,
-                                          'park_z': park_z, 'mill_feed': mill_feed})
+                                          'park_z': park_z,
+                                          'backlash_comp': params.get('backlash_comp'),
+                                          'backlash_overshoot': params.get('backlash_overshoot'), 'mill_feed': mill_feed})
     if validation_errors:
         return None, validation_errors
 
@@ -408,6 +471,7 @@ def _build_milling_gcode(slot_tools, slot_filename, params, tool_params_dict=Non
     if slot_filename:
         buf.write(f"; Source: {os.path.basename(slot_filename)}\n")
     buf.write(f"; Milling feed: {mill_feed:.0f} mm/min\n")
+    emit_backlash_note(buf, params)
     buf.write("G21 ; Metric\n")
     buf.write("G90 ; Absolute coordinates\n\n")
 
@@ -450,7 +514,9 @@ def _build_combined_gcode(current_tools, current_filename, slot_tools, slot_file
 
     validation_errors = _validate_params({'safe_z': safe_z, 'drill_z': drill_z,
                                           'feed_rate': feed_rate, 'rapid_rate': rapid_rate,
-                                          'park_z': park_z, 'mill_feed': mill_feed})
+                                          'park_z': park_z,
+                                          'backlash_comp': params.get('backlash_comp'),
+                                          'backlash_overshoot': params.get('backlash_overshoot'), 'mill_feed': mill_feed})
     if validation_errors:
         return None, validation_errors
 
@@ -482,6 +548,7 @@ def _build_combined_gcode(current_tools, current_filename, slot_tools, slot_file
     if board_outline and board_outline_filename:
         buf.write(f"; Outline source: {os.path.basename(board_outline_filename)}\n")
     buf.write(f"; Milling feed: {mill_feed:.0f} mm/min\n")
+    emit_backlash_note(buf, params)
     buf.write("G21 ; Metric\n")
     buf.write("G90 ; Absolute coordinates\n\n")
 

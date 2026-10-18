@@ -344,6 +344,9 @@ _WIDGET_KEYS: frozenset = frozenset({
     "outline_tab_width_entry",
     "outline_tab_height_entry",
     "outline_direction_var",
+    # Генерация G-code
+    "backlash_comp_var",
+    "backlash_overshoot_entry",
 })
 
 # Ссылки на виджеты, необходимые из разных модулей
@@ -379,6 +382,7 @@ def get_param(name):
         "rapid_rate": "rapid_rate_entry",
         "park_z": "park_z_entry",
         "spindle_speed": "spindle_speed_entry",
+        "backlash_overshoot": "backlash_overshoot_entry",
         "outline_tool_diameter": "outline_tool_diameter_entry",
         "outline_depth_per_pass": "outline_depth_per_pass_entry",
         "outline_n_tabs": "outline_n_tabs_entry",

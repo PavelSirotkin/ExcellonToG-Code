@@ -19,6 +19,9 @@ DEFAULT_PARAMS = {
     "park_z": 30,
     # Обороты шпинделя для простого режима (в pro берутся из базы инструментов)
     "spindle_speed": 10000,
+    # Выборка люфта: подход к каждой точке сверления/входа в слот в плюс по X и Y
+    "backlash_comp": False,
+    "backlash_overshoot": 1.0,
     # Параметры обрезки по контуру
     "outline_tool_diameter": 2.0,
     "outline_depth_per_pass": 0.5,
@@ -110,6 +113,7 @@ class GCodeParams:
             "rapid_rate": "rapid_rate_entry",
             "park_z": "park_z_entry",
             "spindle_speed": "spindle_speed_entry",
+            "backlash_overshoot": "backlash_overshoot_entry",
             "outline_tool_diameter": "outline_tool_diameter_entry",
             "outline_depth_per_pass": "outline_depth_per_pass_entry",
             "outline_n_tabs": "outline_n_tabs_entry",
@@ -132,6 +136,10 @@ class GCodeParams:
         dir_var = widgets.get("outline_direction_var")
         if dir_var is not None:
             dir_var.set(self._data.get("outline_direction", "CCW"))
+        # Выборка люфта (Checkbutton)
+        bl_var = widgets.get("backlash_comp_var")
+        if bl_var is not None:
+            bl_var.set(bool(self._data.get("backlash_comp", False)))
 
     def read_from_ui(self, widgets: Dict[str, Any]):
         """Прочитать параметры из Entry-виджетов."""
@@ -143,6 +151,7 @@ class GCodeParams:
             "rapid_rate": "rapid_rate_entry",
             "park_z": "park_z_entry",
             "spindle_speed": "spindle_speed_entry",
+            "backlash_overshoot": "backlash_overshoot_entry",
             "outline_tool_diameter": "outline_tool_diameter_entry",
             "outline_depth_per_pass": "outline_depth_per_pass_entry",
             "outline_n_tabs": "outline_n_tabs_entry",
@@ -161,3 +170,7 @@ class GCodeParams:
         dir_var = widgets.get("outline_direction_var")
         if dir_var is not None:
             self._data["outline_direction"] = dir_var.get()
+        # Выборка люфта (Checkbutton)
+        bl_var = widgets.get("backlash_comp_var")
+        if bl_var is not None:
+            self._data["backlash_comp"] = bool(bl_var.get())

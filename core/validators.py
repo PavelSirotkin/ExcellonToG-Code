@@ -77,6 +77,10 @@ def validate_gcode_params(params: Dict[str, float]) -> List[str]:
     if park_z is not None and safe_z is not None:
         if park_z < safe_z:
             errors.append("Парковка Z должна быть >= Безопасной Z")
+    overshoot = params.get('backlash_overshoot')
+    if params.get('backlash_comp') and overshoot is not None:
+        if overshoot <= 0:
+            errors.append("Перебег выборки люфта должен быть > 0")
 
     return errors
 

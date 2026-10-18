@@ -216,7 +216,7 @@ class HelpWindow:
             t("help.cat.outline"): ["outline_loading", "outline_params", "outline_tabs", "outline_direction"],
             t("help.cat.viz"): ["viz_overview", "viz_player", "viz_legend", "viz_filters", "viz_statistics", "viz_themes", "viz_localization"],
             t("help.cat.controls"): ["ui_navigation", "ui_zoom", "ui_tooltips", "ui_hotkeys"],
-            t("help.cat.gen"): ["gen_drilling", "gen_milling", "gen_outline", "gen_combined"],
+            t("help.cat.gen"): ["gen_drilling", "gen_milling", "gen_outline", "gen_combined", "gen_backlash"],
             t("help.cat.opt"): ["opt_tsp", "opt_nearest", "opt_2opt"],
             t("help.cat.trouble"): ["trouble_file", "trouble_format", "trouble_gcode", "trouble_outline"],
             t("help.cat.tips"): ["tips_materials", "tips_time"],

@@ -144,6 +144,23 @@ def build_endmill_tool_params_dict():
     return result
 
 
+def get_backlash_comp() -> bool:
+    """Состояние чекбокса «Применить выборку люфта» (панель «Генерация G-кода»)."""
+    var = cfg.widgets.get("backlash_comp_var")
+    return bool(var.get()) if var is not None else False
+
+
+def get_backlash_overshoot():
+    """Перебег выборки люфта (мм) из поля рядом с чекбоксом.
+
+    Поле читается только при включённой выборке: выключенная выборка не
+    должна мешать генерации, даже если поле оставлено пустым.
+    """
+    if not get_backlash_comp():
+        return None
+    return cfg.get_param("backlash_overshoot")
+
+
 def get_global_spindle_speed():
     """Обороты шпинделя из главного окна («Параметры G-кода»).
 
@@ -249,6 +266,8 @@ def generate_drilling_gcode():
             'rapid_rate': cfg.get_param("rapid_rate"),
             'park_z': cfg.get_param("park_z"),
             'spindle_speed': get_global_spindle_speed(),
+            'backlash_comp': get_backlash_comp(),
+            'backlash_overshoot': get_backlash_overshoot(),
         }
         tool_params = build_drill_tool_params_dict()
         gcode_text, errors = _build_drilling_gcode(cfg.current_tools, cfg.current_filename, params, tool_params)
@@ -338,6 +357,8 @@ def generate_milling_gcode():
             'rapid_rate': cfg.get_param("rapid_rate"),
             'park_z': cfg.get_param("park_z"),
             'spindle_speed': get_global_spindle_speed(),
+            'backlash_comp': get_backlash_comp(),
+            'backlash_overshoot': get_backlash_overshoot(),
         }
         tool_params = build_endmill_tool_params_dict()
         gcode_text, errors = _build_milling_gcode(cfg.slot_tools, cfg.slot_filename, params, tool_params)
@@ -432,6 +453,8 @@ def generate_combined_gcode():
             'rapid_rate': cfg.get_param("rapid_rate"),
             'park_z': cfg.get_param("park_z"),
             'spindle_speed': get_global_spindle_speed(),
+            'backlash_comp': get_backlash_comp(),
+            'backlash_overshoot': get_backlash_overshoot(),
         }
         drill_tp = build_drill_tool_params_dict()
         endmill_tp = build_endmill_tool_params_dict()
@@ -569,6 +592,8 @@ def generate_outline_gcode():
             'rapid_rate': cfg.get_param("rapid_rate"),
             'park_z': cfg.get_param("park_z"),
             'spindle_speed': get_global_spindle_speed(),
+            'backlash_comp': get_backlash_comp(),
+            'backlash_overshoot': get_backlash_overshoot(),
         }
         outline_params = {
             'tool_diameter': cfg.get_param("outline_tool_diameter"),

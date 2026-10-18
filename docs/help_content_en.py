@@ -897,7 +897,7 @@ HELP_SECTIONS = {
             {"type": "h2", "text": "Program structure"},
             {"type": "bullet", "text": "Header: units (G21), absolute coordinates (G90)"},
             {"type": "bullet", "text": "Block per tool: M00 pause + M03 S.. (from the database in «Pro», from the shared field in «Simple»)"},
-            {"type": "bullet", "text": "Hole sequence: G0 XY → G1 Z → G0 Z"},
+            {"type": "bullet", "text": "Hole sequence: G0 XY → G1 Z → G0 Z (with backlash take-up on — an overshoot G0 before G0 XY, see «Backlash take-up»)"},
             {"type": "bullet", "text": "End: park + M05 + M30"},
 
             {"type": "h2", "text": "Route optimization"},
@@ -1000,6 +1000,45 @@ HELP_SECTIONS = {
             {"type": "tip", "text": "In the combined file use a higher park_z — between sections the operator will be changing tools."},
 
             {"type": "warning", "text": "Make sure the board is securely fastened — the finishing cut will separate it from the blank!"},
+        ]
+    },
+
+    "gen_backlash": {
+        "title": "📊 Backlash take-up",
+        "content": [
+            {"type": "title", "text": "Backlash take-up"},
+            {"type": "paragraph", "text": "The «Backlash take-up (mm):» row in the «G-code generation» section: the checkbox enables the mode, the field on the right sets the overshoot in millimetres (default 1.0). With the mode on, the final move to every hole and to every slot start goes in the plus direction on both X and Y."},
+
+            {"type": "h2", "text": "Why"},
+            {"type": "paragraph", "text": "The hole order is optimised (nearest neighbour + 2-opt), so the approach direction changes from hole to hole. If the machine drive has backlash, holes approached from different sides are offset from each other by the backlash — on the board this looks like scatter with no visible pattern."},
+            {"type": "paragraph", "text": "When every hole is approached from the same side, the backlash is taken up the same way each time. What remains is a common shift of the whole drilling by a fraction of the backlash; the holes keep their relative positions."},
+
+            {"type": "h2", "text": "How it works"},
+            {"type": "bullet", "text": "If the point lies in the minus direction on some axis, the machine first stops below it on that axis by the overshoot, then moves into it in plus"},
+            {"type": "bullet", "text": "An axis that already moves in plus (or does not move) gets no overshoot — few extra moves"},
+            {"type": "bullet", "text": "The first hole after a tool change always gets the overshoot on both axes: parking goes to X0 Y0, i.e. in minus"},
+            {"type": "bullet", "text": "Every slot entry always gets the overshoot on both axes: slot cuts change the side the clearance is taken up on"},
+            {"type": "bullet", "text": "Only rapid G00 moves at safe height are added; drilling points and cuts are unchanged"},
+            {"type": "bullet", "text": "Applies to drilling, slot milling and combined G-code; board outline milling is not affected"},
+            {"type": "bullet", "text": "Checkbox off — G-code is the same as without this feature"},
+
+            {"type": "h2", "text": "Example"},
+            {"type": "paragraph", "text": "Moving from hole (10, 10) to (5, 20): X goes in minus, Y in plus. Only X gets the 1.0 mm overshoot:"},
+            {"type": "code", "text": "; Backlash compensation: final approach +X +Y, overshoot 1.000 mm"},
+            {"type": "code", "text": "G00 X4.000 Y20.000 F3000   ; overshoot on X"},
+            {"type": "code", "text": "G00 X5.000 Y20.000 F3000   ; arrive in plus"},
+            {"type": "code", "text": "G01 Z-1.70 F100"},
+
+            {"type": "h2", "text": "Choosing the overshoot"},
+            {"type": "bullet", "text": "The overshoot must exceed the machine backlash with margin: for 0.3 mm backlash, 0.5–1.0 mm is enough"},
+            {"type": "bullet", "text": "Extra overshoot costs only rapid travel time; too little does not take up the backlash fully"},
+            {"type": "bullet", "text": "A value of 0 or less is rejected at generation when the mode is on"},
+
+            {"type": "tip", "text": "Backlash can be estimated with a dial indicator: bring the table up from one side, zero the indicator, move away and return to the same coordinate from the other side — the shortfall is the backlash."},
+
+            {"type": "warning", "text": "For holes right at zero the machine goes into negative coordinates by the overshoot. If the controller's soft limits forbid that, shift the workpiece zero."},
+
+            {"type": "paragraph", "text": "The mode is not a substitute for repair: large backlash grows over time and is best fixed mechanically. Take-up keeps drilling repeatable until the machine is fixed."},
         ]
     },
 
@@ -1249,14 +1288,20 @@ HELP_SECTIONS = {
             {"type": "title", "text": "Version and license"},
 
             {"type": "h2", "text": "Current version"},
-            {"type": "bullet", "text": "ExcellonToG-Code 5.8 (July 2026)"},
+            {"type": "bullet", "text": "ExcellonToG-Code 5.9 (October 2026)"},
+
+            {"type": "h2", "text": "Key changes in v5.9"},
+            {"type": "bullet", "text": "🎯 Backlash take-up — every hole and slot start is approached in plus on X and Y with a set overshoot, so holes no longer scatter due to drive backlash. Enabled with a checkbox in the «G-code generation» section."},
+            {"type": "bullet", "text": "💬 Tooltips no longer go off the screen edge."},
+            {"type": "bullet", "text": "📚 A «Backlash take-up» section added to the help."},
+            {"type": "paragraph", "text": "Details — in changes.md in the project root."},
 
             {"type": "h2", "text": "Key changes in v5.8"},
             {"type": "bullet", "text": "🔧 Spindle speed in «Simple» mode — a new field in the G-code parameters, M03 S.. in every section. «Pro» is unchanged: the speed comes from the tool database."},
             {"type": "bullet", "text": "💾 The selected «Simple» / «Pro» mode is remembered between sessions — just like the theme and language."},
             {"type": "bullet", "text": "🏷 «Rapid feed» renamed to «Rapid traverse»: on most controllers F in a G00 block does not set the speed — it comes from the machine configuration."},
             {"type": "bullet", "text": "🐛 Long parameter labels are no longer truncated."},
-            {"type": "paragraph", "text": "Details — in changes.md in the project root."},
+            {"type": "paragraph", "text": "Details — in RELEASE_NOTES.md in the project root."},
 
             {"type": "h2", "text": "Key changes in v5.7"},
             {"type": "bullet", "text": "🔗 Drill merging by rounding (Pro) — non-standard diameters after inch conversion are rounded to the nearest entry in the tool database."},
@@ -1337,6 +1382,7 @@ HELP_SECTIONS = {
             {"type": "bullet", "text": "Tabs strictly at midpoints of sides (not at corners)"},
 
             {"type": "h2", "text": "History"},
+            {"type": "bullet", "text": "v5.9 — October 2026: Backlash take-up on approach to holes, tooltips stay on screen"},
             {"type": "bullet", "text": "v5.8 — July 2026: Spindle speed in «Simple» mode, mode remembered between sessions, «Rapid feed» renamed to «Rapid traverse»"},
             {"type": "bullet", "text": "v5.7 — May 2026: Drill merging by rounding (Pro), partial unmerge, TSP re-optimization after merge"},
             {"type": "bullet", "text": "v5.6 — May 2026: Full Linux compatibility, auto-zoom in visualization mode, Python 3.8 support, 32-bit Windows 7 build"},

@@ -523,3 +523,201 @@ class TestOutlineToolNumIntegration:
         assert errors == []
         # T106 — следующий после max(100, 105)=105
         assert "T106" in gcode
+
+
+class TestBacklashApproach:
+    """Выборка люфта: последнее перемещение к каждой точке — в плюс по X и Y."""
+
+    PARAMS = {'safe_z': 5.0, 'drill_z': -2.5, 'feed_rate': 100,
+              'rapid_rate': 500, 'park_z': 30, 'mill_feed': 50}
+
+    @staticmethod
+    def _xy_moves(gcode):
+        """Все G00/G01 с координатами XY, по порядку."""
+        import re
+        out = []
+        for line in gcode.splitlines():
+            m = re.match(r"G0[01] X(-?[\d.]+) Y(-?[\d.]+)", line)
+            if m:
+                out.append((float(m.group(1)), float(m.group(2))))
+        return out
+
+    @staticmethod
+    def _plunge_points(gcode):
+        """Точки XY, в которых начинается погружение по Z."""
+        import re
+        points, cur = [], None
+        for line in gcode.splitlines():
+            m = re.match(r"G0[01] X(-?[\d.]+) Y(-?[\d.]+)", line)
+            if m:
+                cur = (float(m.group(1)), float(m.group(2)))
+            elif line.startswith("G01 Z") and cur is not None:
+                points.append(cur)
+        return points
+
+    def _final_approaches(self, gcode):
+        """(откуда, куда) для последнего перемещения перед каждым погружением."""
+        import re
+        result, prev, cur = [], None, None
+        for line in gcode.splitlines():
+            m = re.match(r"G0[01] X(-?[\d.]+) Y(-?[\d.]+)", line)
+            if m:
+                prev, cur = cur, (float(m.group(1)), float(m.group(2)))
+            elif line.startswith("G01 Z") and cur is not None:
+                result.append((prev, cur))
+        return result
+
+    HOLES = [(10, 10), (5, 20), (30, 15), (30, 2), (12, 2), (12, 40)]
+
+    def _drill(self, backlash_comp):
+        tools = {'1': {'diameter': 1.0, 'holes': list(self.HOLES), 'visible': True}}
+        params = dict(self.PARAMS, backlash_comp=backlash_comp)
+        gcode, errors = _build_drilling_gcode(tools, "t.drl", params)
+        assert errors == []
+        return gcode
+
+    def test_off_is_unchanged(self):
+        """Выключено — G-code ровно как без параметра вообще."""
+        tools = {'1': {'diameter': 1.0, 'holes': list(self.HOLES), 'visible': True}}
+        legacy, _ = _build_drilling_gcode(tools, "t.drl", dict(self.PARAMS))
+        assert self._drill(False) == legacy
+        assert "Backlash" not in legacy
+
+    def test_every_final_approach_goes_plus_on_both_axes(self):
+        gcode = self._drill(True)
+        approaches = self._final_approaches(gcode)
+        assert [to for _, to in approaches] == [(float(x), float(y)) for x, y in self.HOLES]
+        for frm, to in approaches:
+            assert frm is not None
+            assert to[0] >= frm[0] - 1e-9 and to[1] >= frm[1] - 1e-9, (frm, to)
+
+    def test_holes_are_drilled_at_the_same_places(self):
+        """Перебег добавляет холостые ходы, но не трогает точки сверления."""
+        assert self._plunge_points(self._drill(True)) == self._plunge_points(self._drill(False))
+
+    def test_overshoot_only_on_the_axis_that_goes_minus(self):
+        from core.gcode_generator import BACKLASH_OVERSHOOT_MM as d
+        moves = self._xy_moves(self._drill(True))
+        # (10,10) — первая точка после смены инструмента: перебег по обеим осям
+        assert moves[0] == (10 - d, 10 - d)
+        # (10,10) → (5,20): X в минус, Y в плюс — перебег только по X
+        assert (5 - d, 20.0) in moves
+        # (5,20) → (30,15): X в плюс, Y в минус — перебег только по Y
+        assert (30.0, 15 - d) in moves
+        # (30,2) → (12,2): Y не меняется — перебег только по X
+        assert (12 - d, 2.0) in moves
+        # (12,2) → (12,40): обе оси не в минус — без перебега
+        i = moves.index((12.0, 40.0))
+        assert moves[i - 1] == (12.0, 2.0)
+
+    def test_header_names_the_mode(self):
+        assert "; Backlash compensation" in self._drill(True)
+
+    def test_slot_entry_is_approached_with_overshoot(self):
+        from core.gcode_generator import BACKLASH_OVERSHOOT_MM as d
+        slots = {'1': {'diameter': 1.0, 'visible': True,
+                       'slots': [((20, 20), (30, 20)), ((25, 10), (15, 10))]}}
+        params = dict(self.PARAMS, backlash_comp=True)
+        gcode, errors = _build_milling_gcode(slots, "s.drl", params)
+        assert errors == []
+        moves = self._xy_moves(gcode)
+        assert (20 - d, 20 - d) in moves
+        assert (25 - d, 10 - d) in moves
+        for frm, to in self._final_approaches(gcode):
+            assert to[0] >= frm[0] - 1e-9 and to[1] >= frm[1] - 1e-9
+
+    def test_combined_passes_the_flag_to_both_sections(self):
+        from core.gcode_generator import BACKLASH_OVERSHOOT_MM as d
+        tools = {'1': {'diameter': 1.0, 'holes': [(10, 10)], 'visible': True}}
+        slots = {'2': {'diameter': 1.0, 'visible': True, 'slots': [((40, 40), (50, 40))]}}
+        params = dict(self.PARAMS, backlash_comp=True)
+        gcode, errors = _build_combined_gcode(tools, "t.drl", slots, "s.drl", params)
+        assert errors == []
+        moves = self._xy_moves(gcode)
+        assert (10 - d, 10 - d) in moves and (40 - d, 40 - d) in moves
+
+
+class TestBacklashParamPersistence:
+    def test_default_is_off(self):
+        from core.gcode_params import DEFAULT_PARAMS
+        assert DEFAULT_PARAMS["backlash_comp"] is False
+
+    def test_checkbox_round_trip(self, tmp_path):
+        from core.gcode_params import GCodeParams
+
+        class Var:
+            def __init__(self, v=False):
+                self.v = v
+
+            def get(self):
+                return self.v
+
+            def set(self, v):
+                self.v = v
+
+        path = tmp_path / "gcode_params.json"
+        p = GCodeParams()
+        p.load(str(path))
+        p.read_from_ui({"backlash_comp_var": Var(True)})
+        p.save()
+
+        q = GCodeParams()
+        q.load(str(path))
+        var = Var(False)
+        q.apply_to_ui({"backlash_comp_var": var})
+        assert var.get() is True
+
+
+class TestBacklashOvershootValue:
+    PARAMS = {'safe_z': 5.0, 'drill_z': -2.5, 'feed_rate': 100,
+              'rapid_rate': 500, 'park_z': 30, 'mill_feed': 50}
+    TOOLS = {'1': {'diameter': 1.0, 'holes': [(10, 10), (5, 20)], 'visible': True}}
+
+    def test_overshoot_from_the_field_is_used(self):
+        params = dict(self.PARAMS, backlash_comp=True, backlash_overshoot=0.5)
+        gcode, errors = _build_drilling_gcode(self.TOOLS, "t.drl", params)
+        assert errors == []
+        assert "G00 X9.500 Y9.500" in gcode
+        assert "G00 X4.500 Y20.000" in gcode
+        assert "overshoot 0.500 mm" in gcode
+
+    def test_non_positive_overshoot_is_refused_when_enabled(self):
+        params = dict(self.PARAMS, backlash_comp=True, backlash_overshoot=0.0)
+        gcode, errors = _build_drilling_gcode(self.TOOLS, "t.drl", params)
+        assert gcode is None
+        assert any("Перебег" in e for e in errors)
+
+    def test_overshoot_is_ignored_when_disabled(self):
+        params = dict(self.PARAMS, backlash_comp=False, backlash_overshoot=0.0)
+        gcode, errors = _build_drilling_gcode(self.TOOLS, "t.drl", params)
+        assert errors == []
+        legacy, _ = _build_drilling_gcode(self.TOOLS, "t.drl", dict(self.PARAMS))
+        assert gcode == legacy
+
+    def test_overshoot_round_trip(self, tmp_path):
+        from core.gcode_params import DEFAULT_PARAMS, GCodeParams
+
+        class Entry:
+            def __init__(self, text=""):
+                self.text = text
+
+            def get(self):
+                return self.text
+
+            def delete(self, *_):
+                self.text = ""
+
+            def insert(self, _, value):
+                self.text = value
+
+        assert DEFAULT_PARAMS["backlash_overshoot"] == 1.0
+        path = tmp_path / "gcode_params.json"
+        p = GCodeParams()
+        p.load(str(path))
+        p.read_from_ui({"backlash_overshoot_entry": Entry("0,6")})
+        p.save()
+        q = GCodeParams()
+        q.load(str(path))
+        entry = Entry()
+        q.apply_to_ui({"backlash_overshoot_entry": entry})
+        assert entry.get() == "0.6"
