@@ -1,0 +1,74 @@
+[project]
+name = "excellon-to-gcode"
+version = "6.0"  # совпадает с VERSION в version.py
+description = "Конвертация Excellon-файлов в G-code с визуализацией"
+requires-python = ">=3.8"
+license = { text = "MIT" }
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0.0",
+    "pytest-cov>=4.0.0",
+    "ruff>=0.6",
+    "mypy>=1.10",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py38"
+# Начинаем с новых и затронутых модулей; старые можно подключать постепенно.
+include = [
+    "version.py",
+    "build.py",
+    "main.py",
+    "core/update.py",
+    "ui/app_update.py",
+    "tests/test_update.py",
+    "tests/test_build.py",
+    "tests/test_ui_app_update.py",
+]
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, сортировка импортов, bugbear, синтаксис, упрощения
+select = ["E", "W", "F", "I", "B", "UP", "C4", "SIM", "PIE"]
+# Многострочный `with (a, b):` появился только в Python 3.9.
+ignore = ["SIM117"]
+
+[tool.ruff.lint.per-file-ignores]
+# В main.py импорты намеренно идут после проверки Python >= 3.8 и настройки logging.
+"main.py" = ["E402", "UP036"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["core", "ui", "docs", "version", "build"]
+
+[tool.mypy]
+# mypy больше не поддерживает --python-version 3.8; совместимость с 3.8 страхует ruff.
+python_version = "3.10"
+files = [
+    "version.py",
+    "build.py",
+    "main.py",
+    "core/update.py",
+    "ui/app_update.py",
+    "tests/test_update.py",
+    "tests/test_build.py",
+    "tests/test_ui_app_update.py",
+]
+follow_imports = "silent"
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+
+[[tool.mypy.overrides]]
+module = ["certifi.*", "PyInstaller.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["version", "build", "core.update"]
+disallow_untyped_defs = true

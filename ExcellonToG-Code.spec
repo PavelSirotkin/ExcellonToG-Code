@@ -1,12 +1,24 @@
 # -*- mode: python ; coding: utf-8 -*-
+import importlib.util
+import os
+from PyInstaller.utils.hooks import collect_data_files
 
+_datas = [('i18n', 'i18n')]
+_hiddenimports = []
+
+if importlib.util.find_spec('certifi') is not None:
+    _datas += collect_data_files('certifi')
+    _hiddenimports.append('certifi')
+
+if os.path.isfile('_build_flavor.py'):
+    _hiddenimports.append('_build_flavor')
 
 a = Analysis(
     ['main.py'],
     pathex=[],
     binaries=[],
-    datas=[('i18n', 'i18n')],
-    hiddenimports=[],
+    datas=_datas,
+    hiddenimports=_hiddenimports,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

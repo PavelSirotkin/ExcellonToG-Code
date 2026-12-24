@@ -340,5 +340,22 @@
   "tool_params.add_to_db": "Добавить в базу инструментов",
   "tool_params.field_empty": "Поле '{field}' не заполнено",
 
-  "app.filetype.json": "JSON files"
+  "app.filetype.json": "JSON files",
+
+  "update.title": "Обновление программы",
+  "update.available": "Доступна версия {version} (у вас {current}).",
+  "update.whats_new": "Что нового:",
+  "update.more_on_github": "Подробнее на GitHub…",
+  "update.hint.auto": "«Обновить» — программа скачает новую версию и закроется, после чего откройте её заново. «Позже» — напомнит при следующем запуске.",
+  "update.hint.win32": "Для 32-битной версии (Windows 7) автоматическое обновление недоступно — скачайте ExcellonToG-Code-win32.exe со страницы релиза.",
+  "update.btn.update": "Обновить",
+  "update.btn.later": "Позже",
+  "update.btn.open_release": "Открыть страницу релиза",
+  "update.downloading": "Скачивание ExcellonToG-Code {version}…",
+  "update.progress_mb": "{done:.1f} / {total:.1f} МБ ({percent}%)",
+  "update.progress_done_mb": "{done:.1f} МБ",
+  "update.ready": "ExcellonToG-Code {version} скачана. Программа закроется — откройте её заново.",
+  "update.failed": "Программа не обновлена: {error}",
+  "update.err.download": "скачать {exe} не удалось: {error}",
+  "update.err.sha256": "скачанный {exe} не совпал с релизом (SHA256) — обновление не ставится"
 }

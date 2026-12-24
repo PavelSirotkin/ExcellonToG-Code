@@ -60,6 +60,7 @@ THEME_LIGHT = {
     "stats_progress_bg": "#E0E0E0",
     # Акценты
     "accent_success": "#0a7a0a",
+    "link_fg": "#1A73E8",
 }
 
 THEME_DARK = {
@@ -105,6 +106,7 @@ THEME_DARK = {
     "stats_summary_outline": "#3D6F95",
     "stats_progress_bg": "#3D3D3D",
     "accent_success": "#5FD05F",
+    "link_fg": "#58A6FF",
 }
 
 _THEMES = {"light": THEME_LIGHT, "dark": THEME_DARK}

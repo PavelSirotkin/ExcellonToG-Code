@@ -7,7 +7,7 @@ import os
 import sys
 import tkinter as tk
 from tkinter import ttk
-from version import VERSION
+from version import LABEL
 from ui import themed_messagebox as messagebox
 from core.mode_engine import ModeEngine
 from core.gcode_params import GCodeParams
@@ -133,7 +133,7 @@ def create_app(context: AppContext = None):
 
     root = tk.Tk()
     def _update_title():
-        root.title(t("app.title", version=VERSION))
+        root.title(t("app.title", version=LABEL))
     _update_title()
     _register_lang_update(_update_title)
     root.geometry("1720x970")
@@ -505,6 +505,10 @@ def _apply_ttk_styles():
     style.map("Vertical.TScrollbar",
               background=[("active", cfg.get_color("entry_bg")),
                          ("pressed", cfg.get_color("entry_bg"))])
+    style.configure("Horizontal.TProgressbar",
+                    troughcolor=cfg.get_color("stats_progress_bg"),
+                    background=cfg.get_color("stats_summary_outline"),
+                    bordercolor=cfg.get_color("panel_bg"))
 
 
 # ---- Обработчики событий (тонкая обёртка над модулями) ----

@@ -25,8 +25,10 @@ import os
 # EXCELLON_LOG_FILE_ENABLE=1 включает запись в файл excellon2gcode.log.
 _log_level = logging.DEBUG if os.environ.get("EXCELLON_DEBUG") else logging.INFO
 
+from typing import List
+
 # Формируем список обработчиков
-_handlers = []
+_handlers: List[logging.Handler] = []
 
 # Добавляем файловый обработчик, если явно включен
 if os.environ.get("EXCELLON_LOG_FILE_ENABLE"):
@@ -47,14 +49,42 @@ else:
     # Если ни один обработчик не включен, отключаем логирование
     logging.basicConfig(level=logging.CRITICAL + 1)
 
+import argparse
+
 from ui.app import create_app
+from ui.app_update import AppUpdater, built_exe
+from version import LABEL, VERSION
+
+_app_updater = None
 
 
-def main():
+def main(argv=None):
     """Запуск приложения."""
+    global _app_updater
+    parser = argparse.ArgumentParser(description="Excellon To G-code")
+    parser.add_argument(
+        "--smoke",
+        action="store_true",
+        help="Проверить создание главного окна и сразу завершиться",
+    )
+    args, _ = parser.parse_known_args(argv)
+
     root = create_app()
+    if args.smoke:
+        root.withdraw()
+        root.update_idletasks()
+        ok = LABEL in root.title()
+        root.destroy()
+        return 0 if ok else 2
+
+    exe = built_exe()
+    if exe is not None:
+        _app_updater = AppUpdater(root, VERSION, exe)
+        _app_updater.start()
+
     root.mainloop()
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

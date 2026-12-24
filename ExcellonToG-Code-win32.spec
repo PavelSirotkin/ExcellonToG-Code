@@ -39,10 +39,12 @@
 #
 # Прочие настройки (datas, hiddenimports, icon) совпадают с основным spec.
 
+import importlib.util
 import os
 import pathlib
 import tempfile
 from PyInstaller.config import CONF
+from PyInstaller.utils.hooks import collect_data_files
 
 # Переопределяем рабочую директорию ДО создания Analysis/EXE. CONF
 # доступен внутри spec'а и читается PyInstaller'ом для всех последующих
@@ -71,15 +73,22 @@ def _tolerant_resolve(self, strict=False):
 pathlib.Path.resolve = _tolerant_resolve
 
 
+_datas = [('i18n', 'i18n')]
+_hiddenimports = [
+    'docs.help_content_en',
+    'docs.help_content_ru',
+]
+
+if importlib.util.find_spec('certifi') is not None:
+    _datas += collect_data_files('certifi')
+    _hiddenimports.append('certifi')
+
 a = Analysis(
     ['main.py'],
     pathex=[],
     binaries=[],
-    datas=[('i18n', 'i18n')],
-    hiddenimports=[
-        'docs.help_content_en',
-        'docs.help_content_ru',
-    ],
+    datas=_datas,
+    hiddenimports=_hiddenimports,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

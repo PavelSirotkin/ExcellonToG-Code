@@ -1,6 +1,8 @@
 # Python
 __pycache__/
 .pytest_cache
+.mypy_cache/
+.ruff_cache/
 *.py[cod]
 *$py.class
 *.so
@@ -11,6 +13,7 @@ __pycache__/
 # что инвертировало исключение и приглашало добавить exe (~12 МБ) в репо.
 build/
 dist/
+_build_flavor.py
 
 # Virtual environments
 venv/
@@ -33,6 +36,7 @@ Thumbs.db
 #*.spec
 CHANGES.md
 RELEASE_NOTES.md
+release.ps1
 AUDIT_REPORT.md
 *.tap
 

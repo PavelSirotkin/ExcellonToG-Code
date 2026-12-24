@@ -340,5 +340,22 @@
   "tool_params.add_to_db": "Add to tool database",
   "tool_params.field_empty": "Field '{field}' is empty",
 
-  "app.filetype.json": "JSON files"
+  "app.filetype.json": "JSON files",
+
+  "update.title": "Software Update",
+  "update.available": "Version {version} is available (you have {current}).",
+  "update.whats_new": "What's new:",
+  "update.more_on_github": "Full release notes on GitHub…",
+  "update.hint.auto": "«Update» downloads the new version and closes the app so you can reopen it. «Later» reminds you on the next launch.",
+  "update.hint.win32": "Automatic update is not available for the 32-bit (Windows 7) build — please download ExcellonToG-Code-win32.exe from the release page.",
+  "update.btn.update": "Update",
+  "update.btn.later": "Later",
+  "update.btn.open_release": "Open release page",
+  "update.downloading": "Downloading ExcellonToG-Code {version}…",
+  "update.progress_mb": "{done:.1f} / {total:.1f} MB ({percent}%)",
+  "update.progress_done_mb": "{done:.1f} MB",
+  "update.ready": "ExcellonToG-Code {version} has been downloaded. The application will close — please reopen it.",
+  "update.failed": "Update failed: {error}",
+  "update.err.download": "failed to download {exe}: {error}",
+  "update.err.sha256": "downloaded {exe} did not match release checksum (SHA256) — update aborted"
 }
