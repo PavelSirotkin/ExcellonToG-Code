@@ -210,6 +210,31 @@ def test_build_rejects_unknown_flags():
     assert build.build(["--unknown"]) == 2
 
 
+def test_release_assets_includes_win32_when_present():
+    with tempfile.TemporaryDirectory() as folder:
+        tmp_path = Path(folder)
+        exe = tmp_path / EXE_NAME
+        win32_exe = tmp_path / build.WIN32_EXE_NAME
+        manifest_path = tmp_path / MANIFEST_NAME
+        x64_payload = b"MZx64-payload"
+        win32_payload = b"MZwin32-payload"
+        exe.write_bytes(x64_payload)
+
+        assert build.release_assets(tmp_path) == [exe, manifest_path]
+
+        win32_exe.write_bytes(win32_payload)
+        assert build.release_assets(tmp_path) == [exe, win32_exe, manifest_path]
+
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = build.manifest(["--manifest", "--summary", "ok"], output=tmp_path)
+        assert rc == 0
+        lines = [line.strip() for line in buf.getvalue().splitlines() if line.strip()]
+        assert lines == [str(exe), str(win32_exe), str(manifest_path)]
+        data = json.loads(manifest_path.read_text(encoding="utf-8"))
+        assert data["sha256"] == hashlib.sha256(x64_payload).hexdigest()
+
+
 def test_build_clean_regular_and_test_flavor(monkeypatch):
     flavor = build.ROOT / f"{build.FLAVOR_MODULE}.py"
     assert not flavor.exists()
@@ -217,7 +242,10 @@ def test_build_clean_regular_and_test_flavor(monkeypatch):
     with tempfile.TemporaryDirectory() as folder:
         tmp_dist = Path(folder) / "dist"
         tmp_dist.mkdir()
-        (tmp_dist / "stale.txt").write_text("old", encoding="utf-8")
+        win32_file = tmp_dist / build.WIN32_EXE_NAME
+        params_file = tmp_dist / "gcode_params.json"
+        win32_file.write_bytes(b"win32")
+        params_file.write_text("{}", encoding="utf-8")
         monkeypatch.setattr(build, "DIST", tmp_dist)
 
         seen_calls: list[tuple[list[str], dict]] = []
@@ -230,16 +258,16 @@ def test_build_clean_regular_and_test_flavor(monkeypatch):
         with patch("build.subprocess.run", side_effect=fake_run):
             with patch("build.smoke", return_value=True):
                 assert build.build(["--clean"]) == 0
-        assert not tmp_dist.exists()
+        assert win32_file.is_file()
+        assert params_file.is_file()
         assert "--clean" in seen_calls[0][0]
         assert seen_calls[0][1]["check"] is False
 
-        tmp_dist.mkdir()
-        (tmp_dist / "keep.txt").write_text("keep", encoding="utf-8")
         with patch("build.subprocess.run", side_effect=fake_run):
             with patch("build.smoke", return_value=False):
                 assert build.build([]) == 1
-        assert (tmp_dist / "keep.txt").is_file()
+        assert win32_file.is_file()
+        assert params_file.is_file()
 
     seen_during_run: list[str] = []
 

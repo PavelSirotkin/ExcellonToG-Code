@@ -1,7 +1,7 @@
 """Сборка ExcellonToG-Code в один exe через PyInstaller и генерация latest.json.
 
     python build.py                                  dist/ExcellonToG-Code.exe
-    python build.py --clean                          удалить dist/ и пересобрать с --clean
+    python build.py --clean                          очистить кэш PyInstaller, не удаляя dist/
     python build.py --test                           пробная сборка с пометкой "<version>-тест"
     python build.py --check-notes [path]             проверить версию и выжимку в RELEASE_NOTES.md
     python build.py --manifest [--notes-file path]   записать dist/latest.json и вывести ассеты
@@ -11,7 +11,6 @@
 from __future__ import annotations
 
 import hashlib
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -34,6 +33,7 @@ __all__ = [
     "SMOKE_TIMEOUT_S",
     "SPEC",
     "TEST_FLAVOR",
+    "WIN32_EXE_NAME",
     "build",
     "check_notes",
     "command",
@@ -50,6 +50,7 @@ SPEC = ROOT / "ExcellonToG-Code.spec"
 NOTES_FILE = ROOT / "RELEASE_NOTES.md"
 FLAVOR_MODULE = "_build_flavor"
 TEST_FLAVOR = "тест"
+WIN32_EXE_NAME = "ExcellonToG-Code-win32.exe"
 SMOKE_TIMEOUT_S = 120
 
 
@@ -64,7 +65,12 @@ def command(*, clean: bool = False) -> list[str]:
 def release_assets(output: Path | None = None) -> list[Path]:
     """Список файлов для публикации в GitHub Release."""
     out = DIST if output is None else output
-    return [out / EXE_NAME, out / MANIFEST_NAME]
+    assets = [out / EXE_NAME]
+    win32_exe = out / WIN32_EXE_NAME
+    if win32_exe.is_file():
+        assets.append(win32_exe)
+    assets.append(out / MANIFEST_NAME)
+    return assets
 
 
 def write_manifest(notes: str, output: Path | None = None) -> Path:
@@ -191,9 +197,6 @@ def build(argv: Sequence[str] = ()) -> int:
         return 2
 
     clean = "--clean" in argv
-    if clean and DIST.exists():
-        shutil.rmtree(DIST)
-
     test = "--test" in argv
     args = command(clean=clean)
     print(" ".join(args), flush=True)
