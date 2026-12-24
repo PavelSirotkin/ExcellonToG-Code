@@ -1288,7 +1288,11 @@ HELP_SECTIONS = {
             {"type": "title", "text": "Version and license"},
 
             {"type": "h2", "text": "Current version"},
-            {"type": "bullet", "text": "ExcellonToG-Code 5.9 (October 2026)"},
+            {"type": "bullet", "text": "ExcellonToG-Code 6.0 (December 2026)"},
+
+            {"type": "h2", "text": "Key changes in v6.0"},
+            {"type": "bullet", "text": "🔄 Auto-update via GitHub Releases — background check on startup in the built .exe, download with SHA-256 verification and safe file replacement (notification with a release link on the 32-bit build)."},
+            {"type": "bullet", "text": "📚 Added an «Auto-update» section under «About»."},
 
             {"type": "h2", "text": "Key changes in v5.9"},
             {"type": "bullet", "text": "🎯 Backlash take-up — every hole and slot start is approached in plus on X and Y with a set overshoot, so holes no longer scatter due to drive backlash. Enabled with a checkbox in the «G-code generation» section."},
@@ -1382,6 +1386,7 @@ HELP_SECTIONS = {
             {"type": "bullet", "text": "Tabs strictly at midpoints of sides (not at corners)"},
 
             {"type": "h2", "text": "History"},
+            {"type": "bullet", "text": "v6.0 — December 2026: Auto-update via GitHub Releases"},
             {"type": "bullet", "text": "v5.9 — October 2026: Backlash take-up on approach to holes, tooltips stay on screen"},
             {"type": "bullet", "text": "v5.8 — July 2026: Spindle speed in «Simple» mode, mode remembered between sessions, «Rapid feed» renamed to «Rapid traverse»"},
             {"type": "bullet", "text": "v5.7 — May 2026: Drill merging by rounding (Pro), partial unmerge, TSP re-optimization after merge"},
@@ -1404,6 +1409,32 @@ HELP_SECTIONS = {
             {"type": "paragraph", "text": "Details — in the LICENSE file in the project root."},
 
             {"type": "tip", "text": "Current releases and source code: github.com/PavelSirotkin/ExcellonToG-Code"},
+        ]
+    },
+
+    "about_update": {
+        "title": "🔄 Auto-update",
+        "content": [
+            {"type": "title", "text": "Software auto-update"},
+
+            {"type": "paragraph", "text": "Auto-update works only in the built Windows executable (ExcellonToG-Code.exe). When running from Python sources, no update check is performed."},
+
+            {"type": "h2", "text": "How it works"},
+            {"type": "bullet", "text": "On every launch, the app checks latest.json in the latest GitHub release in the background (github.com/PavelSirotkin/ExcellonToG-Code/releases)."},
+            {"type": "bullet", "text": "If a newer version is available and no modal dialog is open, a dialog shows a short summary and a «Full release notes on GitHub…» link."},
+            {"type": "bullet", "text": "«Later» postpones the update until the next launch."},
+            {"type": "bullet", "text": "«Update» downloads the new .exe with a progress bar and verifies its SHA-256 checksum."},
+            {"type": "bullet", "text": "After verification, the app closes, a temporary script replaces the .exe (with rollback on error), and leftover temporary files are cleaned up on the next launch."},
+
+            {"type": "h2", "text": "32-bit build (Windows 7)"},
+            {"type": "paragraph", "text": "In ExcellonToG-Code-win32.exe, automatic file replacement is disabled to avoid overwriting the 32-bit build with the 64-bit one. The app shows a notification with a short summary and an «Open release page» button for manual download."},
+
+            {"type": "h2", "text": "Security and offline use"},
+            {"type": "bullet", "text": "If there is no internet connection, a timeout occurs, or GitHub is unavailable, the check is silently skipped without error dialogs."},
+            {"type": "bullet", "text": "If the SHA-256 checksum does not match, the downloaded file is deleted and the update is aborted."},
+            {"type": "bullet", "text": "User settings (gcode_params.json, tool_base.json, app_settings.json) are never touched."},
+
+            {"type": "tip", "text": "The app intentionally does not restart automatically after replacement so antivirus software can scan the new .exe before launch. Just reopen ExcellonToG-Code.exe manually."},
         ]
     },
 

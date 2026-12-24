@@ -220,7 +220,7 @@ class HelpWindow:
             t("help.cat.opt"): ["opt_tsp", "opt_nearest", "opt_2opt"],
             t("help.cat.trouble"): ["trouble_file", "trouble_format", "trouble_gcode", "trouble_outline"],
             t("help.cat.tips"): ["tips_materials", "tips_time"],
-            t("help.cat.about"): ["about_version", "about_author", "about_requirements"],
+            t("help.cat.about"): ["about_version", "about_update", "about_author", "about_requirements"],
         }
         
         for category, section_ids in categories.items():
